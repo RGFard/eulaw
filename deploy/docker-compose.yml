@@ -1,0 +1,34 @@
+# Dependency-Track + eulaw, for trying eulaw locally.
+# 1. docker compose up -d dtrack-apiserver dtrack-frontend
+# 2. Open http://localhost:8080, log in (admin/admin), create an API key
+#    (Administration > Access Management > Teams > Automation; give the team
+#    VIEW_PORTFOLIO, VIEW_VULNERABILITY and VULNERABILITY_ANALYSIS).
+# 3. EULAW_DT_API_KEY=<key> docker compose up -d eulaw
+services:
+  dtrack-apiserver:
+    image: dependencytrack/apiserver:4.14.7
+    deploy:
+      resources:
+        limits: { memory: 6g }
+    ports: ["8081:8080"]
+    volumes: ["dtrack-data:/data"]
+    restart: unless-stopped
+  dtrack-frontend:
+    image: dependencytrack/frontend:4.14.7
+    depends_on: [dtrack-apiserver]
+    environment:
+      - API_BASE_URL=http://localhost:8081
+    ports: ["8080:8080"]
+    restart: unless-stopped
+  eulaw:
+    build: ..
+    depends_on: [dtrack-apiserver]
+    environment:
+      - EULAW_DT_URL=http://dtrack-apiserver:8080
+      - EULAW_DT_API_KEY=${EULAW_DT_API_KEY:?set EULAW_DT_API_KEY}
+      - EULAW_EVERY_HOURS=6
+    volumes: ["eulaw-data:/data"]
+    restart: unless-stopped
+volumes:
+  dtrack-data: {}
+  eulaw-data: {}

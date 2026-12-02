@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone, tzinfo
 from typing import Iterable
 
 from .euvd import EuvdRecord
@@ -46,14 +46,26 @@ def match(finding: dict, index: dict[str, EuvdRecord]) -> EuvdRecord | None:
     return None
 
 
-def comment_text(rec: EuvdRecord, component: str, version: str, deadline: datetime) -> str:
+def when(t: datetime, tz: tzinfo | None = None) -> str:
+    """Format a time in UTC, plus the given time zone when it differs from UTC."""
+    utc = t.astimezone(timezone.utc)
+    text = f"{utc:%Y-%m-%d %H:%M} UTC"
+    if tz is not None:
+        local = t.astimezone(tz)
+        if local.utcoffset() != timedelta(0):
+            text += f" ({local:%Y-%m-%d %H:%M} {local.tzname()})"
+    return text
+
+
+def comment_text(rec: EuvdRecord, component: str, version: str, deadline: datetime,
+                 tz: tzinfo | None = None) -> str:
     cves = ", ".join(rec.cve_ids) or "no CVE"
     return (
         f"{MARKER} {rec.euvd_id} ({cves}) is flagged ACTIVELY EXPLOITED by ENISA "
         f"(exploited since {rec.exploited_since or 'unknown'}). "
         f"{component} {version} is affected. If this product is on the EU market, the EU Cyber "
         f"Resilience Act early warning (Article 14) is due within 24 hours of becoming aware: "
-        f"by {deadline:%Y-%m-%d %H:%M} UTC counting from when eulaw found it. "
+        f"by {when(deadline, tz)} counting from when eulaw found it. "
         f"Source: https://euvdservices.enisa.europa.eu/api/enisaid?id={rec.euvd_id}"
     )
 
@@ -67,7 +79,7 @@ def already_flagged(analysis: dict | None, euvd_id: str) -> bool:
 
 
 def run(dt, index: dict[str, EuvdRecord], state, now: datetime | None = None,
-        dry_run: bool = False) -> list[Flag]:
+        dry_run: bool = False, tz: tzinfo | None = None) -> list[Flag]:
     """Flag every EU-exploited finding across all active projects.
 
     Only adds a comment (and moves the analysis to IN_TRIAGE when the team has
@@ -91,7 +103,7 @@ def run(dt, index: dict[str, EuvdRecord], state, now: datetime | None = None,
                 current = (analysis or {}).get("analysisState") or "NOT_SET"
                 dt.add_analysis_comment(
                     p_uuid, comp["uuid"], vuln["uuid"],
-                    comment_text(rec, comp.get("name", "?"), comp.get("version", "?"), deadline),
+                    comment_text(rec, comp.get("name", "?"), comp.get("version", "?"), deadline, tz),
                     state="IN_TRIAGE" if current == "NOT_SET" else None,
                 )
             flags.append(Flag(
@@ -104,15 +116,15 @@ def run(dt, index: dict[str, EuvdRecord], state, now: datetime | None = None,
     return flags
 
 
-def summary(flags: Iterable[Flag], now: datetime) -> str:
+def summary(flags: Iterable[Flag], now: datetime, tz: tzinfo | None = None) -> str:
     flags = sorted(flags, key=lambda f: f.deadline)
     if not flags:
         return "No EU-exploited vulnerabilities found in Dependency-Track."
     lines = [f"{len(flags)} EU-exploited finding(s), soonest deadline first:"]
     for f in flags:
         left = f.hours_left(now)
-        when = f"{left:.1f}h left" if left > 0 else f"OVERDUE by {-left:.1f}h"
+        status = f"{left:.1f}h left" if left > 0 else f"OVERDUE by {-left:.1f}h"
         tag = " (new)" if f.newly_flagged else ""
         lines.append(f"- {f.project} {f.project_version}: {f.component} {f.component_version} "
-                     f"{f.euvd_id} [{', '.join(f.cve_ids)}] {when}{tag}")
+                     f"{f.euvd_id} [{', '.join(f.cve_ids)}] {status}, due {when(f.deadline, tz)}{tag}")
     return "\n".join(lines)

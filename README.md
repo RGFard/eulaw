@@ -2,6 +2,8 @@
 
 **Know within hours when the EU says a flaw in your product is being actively exploited.**
 
+![eulaw demo: Dependency-Track finds 74 vulnerabilities, eulaw flags the 3 the EU says are actively exploited](docs/eulaw-demo.gif)
+
 eulaw is a free, open-source add-on for [OWASP Dependency-Track](https://github.com/DependencyTrack/dependency-track).
 It reads the list of actively exploited vulnerabilities from ENISA's
 [EU Vulnerability Database (EUVD)](https://euvd.enisa.europa.eu/), matches it against the findings
@@ -61,9 +63,9 @@ Example output:
 ```
 Fetched 1841 EU-exploited records from ENISA.
 3 EU-exploited finding(s), soonest deadline first:
-- demo-shop-app 1.0.0: log4j-core 2.14.1 EUVD-2021-34769 [CVE-2021-45046] 24.0h left (new)
-- demo-shop-app 1.0.0: log4j-core 2.14.1 EUVD-2021-34768 [CVE-2021-44228] 24.0h left (new)
-- demo-shop-app 1.0.0: spring-beans 5.3.17 EUVD-2022-1283 [CVE-2022-22965] 24.0h left (new)
+- demo-shop-app 1.0.0: log4j-core 2.14.1 EUVD-2021-34769 [CVE-2021-45046] 24.0h left, due 2026-12-03 04:41 UTC (2026-12-02 20:41 PST) (new)
+- demo-shop-app 1.0.0: log4j-core 2.14.1 EUVD-2021-34768 [CVE-2021-44228] 24.0h left, due 2026-12-03 04:41 UTC (2026-12-02 20:41 PST) (new)
+- demo-shop-app 1.0.0: spring-beans 5.3.17 EUVD-2022-1283 [CVE-2022-22965] 24.0h left, due 2026-12-03 04:41 UTC (2026-12-02 20:41 PST) (new)
 ```
 
 ### With Docker
@@ -78,11 +80,26 @@ See the comments at the top of that file.
 | `--dt-url` | `EULAW_DT_URL` | `http://localhost:8081` |
 | `--dt-api-key` | `EULAW_DT_API_KEY` | (required) |
 | `--data-dir` (saved EU list and clock state) | `EULAW_DATA_DIR` | `./eulaw-data` |
+| `--timezone` (show deadlines in this zone too, e.g. `Europe/Berlin`) | `EULAW_TIMEZONE` | this machine's zone |
 | `--every N` (keep running, sync every N hours) | `EULAW_EVERY_HOURS` | `0` (run once) |
 | `--report FILE` (write flags as JSON) | | |
 | `--dry-run` (change nothing) | | |
 
 If ENISA cannot be reached, eulaw uses the last saved copy of the list.
+
+## If something is wrong
+
+Before changing anything, eulaw checks that it can reach Dependency-Track, that the API key works,
+and that the key's team has the three permissions. If not, it prints one line saying what to fix
+and exits with code 2. For example:
+
+```
+eulaw: http://localhost:8080 does not look like the Dependency-Track API server. If this is the web page address, use the API server address instead (port 8081 in the default Docker setup).
+eulaw: Dependency-Track rejected the API key. Copy it again from Administration > Access Management > Teams and set --dt-api-key (or EULAW_DT_API_KEY).
+eulaw: The API key's team "Automation" is missing: VULNERABILITY_ANALYSIS. Add the missing permission(s) in Dependency-Track under Administration > Access Management > Teams > Automation > Permissions.
+```
+
+With `--every`, eulaw reports the problem and tries again at the next round.
 
 ## Important limits
 

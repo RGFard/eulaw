@@ -26,6 +26,23 @@ eulaw fills that gap.
 It talks to Dependency-Track only through its REST API. Nothing in Dependency-Track is modified
 except analysis comments and states.
 
+## Try the demo (one command)
+
+Needs Docker with at least 6 GB of memory.
+
+```bash
+git clone https://github.com/RGFard/eulaw.git
+cd eulaw/demo
+docker compose up -d
+docker compose logs -f demo-setup eulaw   # watch it get ready (Ctrl+C to stop watching)
+```
+
+This starts Dependency-Track, loads a sample app with old Log4j and Spring libraries, and runs eulaw.
+The first start takes about 5 to 10 minutes. Then open http://localhost:8080, log in as
+`admin` / `eulaw-demo-2026!`, open the project **demo-shop-app** and its **Audit Vulnerabilities**
+tab: three findings are flagged as EU-exploited, with the 24-hour deadline in their comments.
+Remove everything with `docker compose down -v`.
+
 ## Quick start
 
 You need a running Dependency-Track (v4) and an API key whose team has `VIEW_PORTFOLIO`,

@@ -49,14 +49,18 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("sync", help="flag EU-exploited findings in Dependency-Track")
     s.add_argument("--dt-url", default=os.environ.get("EULAW_DT_URL", "http://localhost:8081"))
     s.add_argument("--dt-api-key", default=os.environ.get("EULAW_DT_API_KEY"))
+    s.add_argument("--dt-api-key-file", default=os.environ.get("EULAW_DT_API_KEY_FILE"),
+                   help="read the API key from this file (e.g. a Docker secret)")
     s.add_argument("--data-dir", default=os.environ.get("EULAW_DATA_DIR", "./eulaw-data"))
     s.add_argument("--report", help="also write the flags as JSON to this file")
     s.add_argument("--dry-run", action="store_true", help="show what would be flagged; change nothing")
     s.add_argument("--every", type=float, default=float(os.environ.get("EULAW_EVERY_HOURS", 0)),
                    help="keep running, syncing every N hours (0 = run once)")
     args = p.parse_args(argv)
+    if not args.dt_api_key and args.dt_api_key_file:
+        args.dt_api_key = Path(args.dt_api_key_file).read_text().strip()
     if not args.dt_api_key:
-        p.error("set --dt-api-key or EULAW_DT_API_KEY")
+        p.error("set --dt-api-key, --dt-api-key-file, EULAW_DT_API_KEY or EULAW_DT_API_KEY_FILE")
     while True:
         code = _sync_once(args)
         if not args.every:

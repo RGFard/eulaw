@@ -1,0 +1,59 @@
+# eulaw demo: Dependency-Track + a sample app + eulaw, with one command.
+#
+#   cd demo
+#   docker compose up -d
+#   docker compose logs -f demo-setup eulaw
+#
+# First start takes about 5 to 10 minutes (Dependency-Track starts and downloads
+# vulnerability data). Then open http://localhost:8080 (admin / eulaw-demo-2026!),
+# open the project "demo-shop-app", Audit Vulnerabilities tab.
+# Needs Docker with at least 6 GB of memory. Demo only: do not expose these ports.
+services:
+  dtrack-apiserver:
+    image: dependencytrack/apiserver:4.14.7
+    deploy:
+      resources:
+        limits: { memory: 6g }
+    ports: ["8081:8080"]
+    volumes: ["dtrack-data:/data"]
+    restart: unless-stopped
+
+  dtrack-frontend:
+    image: dependencytrack/frontend:4.14.7
+    depends_on: [dtrack-apiserver]
+    environment:
+      - API_BASE_URL=http://localhost:8081
+    ports: ["8080:8080"]
+    restart: unless-stopped
+
+  demo-setup:
+    build: ..
+    entrypoint: ["python", "/demo/setup_dtrack.py"]
+    depends_on: [dtrack-apiserver]
+    user: root
+    environment:
+      - DT_URL=http://dtrack-apiserver:8080
+    volumes:
+      - ./setup_dtrack.py:/demo/setup_dtrack.py:ro
+      - ./sample-bom.json:/demo/sample-bom.json:ro
+      - shared:/shared
+    restart: "no"
+
+  eulaw:
+    build: ..
+    depends_on:
+      demo-setup:
+        condition: service_completed_successfully
+    environment:
+      - EULAW_DT_URL=http://dtrack-apiserver:8080
+      - EULAW_DT_API_KEY_FILE=/shared/dt-api-key
+      - EULAW_EVERY_HOURS=1
+    volumes:
+      - shared:/shared:ro
+      - eulaw-data:/data
+    restart: unless-stopped
+
+volumes:
+  dtrack-data: {}
+  eulaw-data: {}
+  shared: {}

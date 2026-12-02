@@ -82,3 +82,13 @@ def test_summary_sorts_and_marks_overdue(tmp_path):
     flags = sync.run(dt, INDEX, State(tmp_path / "s.json"), now=NOW, dry_run=True)
     text = sync.summary(flags, NOW + timedelta(hours=30))
     assert "OVERDUE by 6.0h" in text
+
+
+def test_cli_reads_api_key_file(tmp_path, monkeypatch):
+    from eulaw import cli
+    key = tmp_path / "key"
+    key.write_text("odt_secret\n")
+    seen = {}
+    monkeypatch.setattr(cli, "_sync_once", lambda args: seen.setdefault("key", args.dt_api_key) and 0)
+    cli.main(["sync", "--dt-api-key-file", str(key)])
+    assert seen["key"] == "odt_secret"

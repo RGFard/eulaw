@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "eulaw"
+version = "0.1.0"
+description = "Flags EU-exploited vulnerabilities (ENISA EUVD) in OWASP Dependency-Track and starts the EU Cyber Resilience Act 24-hour reporting clock."
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[project.scripts]
+eulaw = "eulaw.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+markers = ["live: calls the real ENISA API (run with -m live)"]
+addopts = "-m 'not live'"

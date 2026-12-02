@@ -1,0 +1,4 @@
+.git
+.venv
+eulaw-data
+**/__pycache__

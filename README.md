@@ -1,1 +1,88 @@
 # eulaw
+
+**Know within hours when the EU says a flaw in your product is being actively exploited.**
+
+eulaw is a free, open-source add-on for [OWASP Dependency-Track](https://github.com/DependencyTrack/dependency-track).
+It reads the list of actively exploited vulnerabilities from ENISA's
+[EU Vulnerability Database (EUVD)](https://euvd.enisa.europa.eu/), matches it against the findings
+Dependency-Track already has, and flags the ones that matter for the
+[EU Cyber Resilience Act](https://eur-lex.europa.eu/eli/reg/2024/2847/oj) (CRA).
+
+Since 11 September 2026, makers of products with digital elements sold in the EU must send an early
+warning within 24 hours of becoming aware of an actively exploited vulnerability in their product
+(CRA Article 14). Dependency-Track finds the vulnerabilities, but it does not read the EU's own
+exploited list ([dependency-track#4863](https://github.com/DependencyTrack/dependency-track/issues/4863)).
+eulaw fills that gap.
+
+## What it does
+
+1. Downloads every record ENISA flags as actively exploited (public API, no account needed).
+2. Matches them to your Dependency-Track findings by CVE or GitHub advisory ID.
+3. For each match, adds a comment to the finding with the EU ID, when exploitation started, and the
+   24-hour deadline, and moves the analysis to *In Triage* if your team has not set one yet.
+   It never overwrites your team's own analysis decision.
+4. Prints a list of EU-exploited findings, soonest deadline first.
+
+It talks to Dependency-Track only through its REST API. Nothing in Dependency-Track is modified
+except analysis comments and states.
+
+## Quick start
+
+You need a running Dependency-Track (v4) and an API key whose team has `VIEW_PORTFOLIO`,
+`VIEW_VULNERABILITY` and `VULNERABILITY_ANALYSIS`.
+
+```bash
+pip install git+https://github.com/RGFard/eulaw
+export EULAW_DT_URL=http://localhost:8081      # Dependency-Track API server
+export EULAW_DT_API_KEY=odt_...
+eulaw sync --dry-run    # see what would be flagged
+eulaw sync              # flag it
+```
+
+Example output:
+
+```
+Fetched 1841 EU-exploited records from ENISA.
+3 EU-exploited finding(s), soonest deadline first:
+- demo-shop-app 1.0.0: log4j-core 2.14.1 EUVD-2021-34769 [CVE-2021-45046] 24.0h left (new)
+- demo-shop-app 1.0.0: log4j-core 2.14.1 EUVD-2021-34768 [CVE-2021-44228] 24.0h left (new)
+- demo-shop-app 1.0.0: spring-beans 5.3.17 EUVD-2022-1283 [CVE-2022-22965] 24.0h left (new)
+```
+
+### With Docker
+
+`deploy/docker-compose.yml` runs Dependency-Track and eulaw together; eulaw re-syncs every 6 hours.
+See the comments at the top of that file.
+
+## Options
+
+| Option | Environment variable | Default |
+| --- | --- | --- |
+| `--dt-url` | `EULAW_DT_URL` | `http://localhost:8081` |
+| `--dt-api-key` | `EULAW_DT_API_KEY` | (required) |
+| `--data-dir` (saved EU list and clock state) | `EULAW_DATA_DIR` | `./eulaw-data` |
+| `--every N` (keep running, sync every N hours) | `EULAW_EVERY_HOURS` | `0` (run once) |
+| `--report FILE` (write flags as JSON) | | |
+| `--dry-run` (change nothing) | | |
+
+If ENISA cannot be reached, eulaw uses the last saved copy of the list.
+
+## Important limits
+
+- **Not legal advice.** eulaw shows facts and deadlines. Whether you must report depends on whether
+  the product is on the EU market and other conditions; a person decides.
+- The clock starts when eulaw first sees the match. Under the CRA the 24 hours run from when you
+  *become aware*, which may be earlier.
+- EUVD data quality is still maturing; some records are missing or late.
+
+## Development
+
+```bash
+pip install -e '.[test]'
+pytest            # unit tests
+pytest -m live    # also calls the real ENISA API
+```
+
+## License
+
+Apache 2.0. EU vulnerability data comes from ENISA's EUVD.
